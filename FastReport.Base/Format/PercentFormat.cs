@@ -202,15 +202,15 @@ namespace FastReport.Format
 
             if (!UseLocale)
             {
-                if (c == null || DecimalSeparator != c.DecimalSeparator)
+                if (c == null || prefix == "" || DecimalSeparator != c.DecimalSeparator)
                     writer.WriteStr(prefix + "DecimalSeparator", DecimalSeparator);
-                if (c == null || GroupSeparator != c.GroupSeparator)
+                if (c == null || prefix == "" || GroupSeparator != c.GroupSeparator)
                     writer.WriteStr(prefix + "GroupSeparator", GroupSeparator);
-                if (c == null || PercentSymbol != c.PercentSymbol)
+                if (c == null || prefix == "" || PercentSymbol != c.PercentSymbol)
                     writer.WriteStr(prefix + "PercentSymbol", PercentSymbol);
-                if (c == null || PositivePattern != c.PositivePattern)
+                if (c == null || prefix == "" || PositivePattern != c.PositivePattern)
                     writer.WriteInt(prefix + "PositivePattern", PositivePattern);
-                if (c == null || NegativePattern != c.NegativePattern)
+                if (c == null || prefix == "" || NegativePattern != c.NegativePattern)
                     writer.WriteInt(prefix + "NegativePattern", NegativePattern);
             }
         }
