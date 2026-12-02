@@ -104,7 +104,10 @@ namespace FastReport.Data
             set
             {
                 Expression = "";
-                if (value != "") this.value = Convert.ChangeType(value, DataType);
+                if (DataType == typeof(string))
+                    this.value = value;
+                else if (value != "") 
+                    this.value = Convert.ChangeType(value, DataType);
             }
         }
 
