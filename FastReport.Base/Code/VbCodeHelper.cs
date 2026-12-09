@@ -1,10 +1,11 @@
+using FastReport.Data;
+using FastReport.Utils;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Reflection;
-using FastReport.Utils;
-using FastReport.Data;
 
 namespace FastReport.Code
 {
@@ -38,6 +39,31 @@ namespace FastReport.Code
                     return "ULong";
             }
             return s;
+        }
+
+        private List<string> GetConstraints(Type genericArg)
+        {
+            var constraints = new List<string>();
+            var attributes = genericArg.GenericParameterAttributes;
+
+            if (attributes.HasFlag(GenericParameterAttributes.ReferenceTypeConstraint))
+                constraints.Add("Class");
+            if (attributes.HasFlag(GenericParameterAttributes.NotNullableValueTypeConstraint))
+                constraints.Add("Structure");
+            if (attributes.HasFlag(GenericParameterAttributes.DefaultConstructorConstraint) &&
+               !attributes.HasFlag(GenericParameterAttributes.NotNullableValueTypeConstraint))
+                constraints.Add("New");
+
+            var specificConstraints = genericArg.GetGenericParameterConstraints();
+            foreach (var constraintType in specificConstraints)
+            {
+                if (constraintType == typeof(object) || constraintType == typeof(ValueType))
+                    continue;
+
+                constraints.Add(GetTypeDeclaration(constraintType));
+            }
+
+            return constraints;
         }
         #endregion
 
@@ -259,7 +285,29 @@ End Namespace
 
         public override string GetMethodSignatureAndBody(MethodInfo info)
         {
-            string result = info.Name + "(";
+            string result = info.Name;
+
+            var genericArgs = info.GetGenericArguments();
+            if (genericArgs.Length > 0)
+            {
+                result += "(Of ";
+                foreach (var arg in genericArgs)
+                {
+                    result += arg.Name;
+
+                    var constraints = GetConstraints(arg);
+                    if (constraints.Count > 0)
+                    {
+                        result += $" As " + (constraints.Count > 1 ? "{" + string.Join(", ", constraints) + "}" : constraints[0]);
+                    }
+
+                    result += ", ";
+                }
+                result = result.Substring(0, result.Length - 2);
+                result += ")";
+            }
+
+            result += "(";
             result = "    Private Function " + result;
 
             System.Reflection.ParameterInfo[] pars = info.GetParameters();

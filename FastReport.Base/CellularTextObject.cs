@@ -268,7 +268,7 @@ namespace FastReport
         /// Gets the table object that represents this object's contents.
         /// </summary>
         /// <returns>The TableObject.</returns>
-        public TableObject GetTable()
+        public virtual TableObject GetTable()
         {
             return GetTable(false);
         }
