@@ -158,11 +158,12 @@ namespace FastReport.Format
 
             if (!UseLocale)
             {
-                if (c == null || DecimalSeparator != c.DecimalSeparator)
+                // when writing multiple formats, default values will be skipped. Do prefix check to write them
+                if (c == null || prefix == "" || DecimalSeparator != c.DecimalSeparator)
                     writer.WriteStr(prefix + "DecimalSeparator", DecimalSeparator);
-                if (c == null || GroupSeparator != c.GroupSeparator)
+                if (c == null || prefix == "" || GroupSeparator != c.GroupSeparator)
                     writer.WriteStr(prefix + "GroupSeparator", GroupSeparator);
-                if (c == null || NegativePattern != c.NegativePattern)
+                if (c == null || prefix == "" || NegativePattern != c.NegativePattern)
                     writer.WriteInt(prefix + "NegativePattern", NegativePattern);
             }
         }

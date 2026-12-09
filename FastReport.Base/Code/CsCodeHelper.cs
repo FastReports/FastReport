@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Reflection;
 using FastReport.Utils;
 using FastReport.Data;
+using System.Linq;
 
 namespace FastReport.Code
 {
@@ -67,6 +68,31 @@ namespace FastReport.Code
                     return "void";
             }
             return s;
+        }
+
+        private List<string> GetConstraints(Type genericArg)
+        {
+            var constraints = new List<string>();
+            var attributes = genericArg.GenericParameterAttributes;
+
+            if (attributes.HasFlag(GenericParameterAttributes.ReferenceTypeConstraint))
+                constraints.Add("class");
+            if (attributes.HasFlag(GenericParameterAttributes.NotNullableValueTypeConstraint))
+                constraints.Add("struct");
+            if (attributes.HasFlag(GenericParameterAttributes.DefaultConstructorConstraint) &&
+               !attributes.HasFlag(GenericParameterAttributes.NotNullableValueTypeConstraint))
+                constraints.Add("new()");
+
+            var specificConstraints = genericArg.GetGenericParameterConstraints();
+            foreach (var constraintType in specificConstraints)
+            {
+                if (constraintType == typeof(object) || constraintType == typeof(ValueType))
+                    continue;
+
+                constraints.Add(GetTypeDeclaration(constraintType));
+            }
+
+            return constraints;
         }
         #endregion
 
@@ -280,7 +306,15 @@ namespace FastReport
 
         public override string GetMethodSignatureAndBody(MethodInfo info)
         {
-            string result = info.Name + "(";
+            string result = info.Name;
+            
+            var genericArgs = info.GetGenericArguments();
+            if (genericArgs.Length > 0)
+            {
+                result += "<" + string.Join(",", genericArgs.Select(x => x.Name)) + ">";
+            }
+            
+            result += "(";
             result = "    private " + GetTypeDeclaration(info.ReturnType) + " " + result;
 
             System.Reflection.ParameterInfo[] pars = info.GetParameters();
@@ -307,6 +341,16 @@ namespace FastReport
             if (result.EndsWith(", "))
                 result = result.Substring(0, result.Length - 2);
             result += ")";
+
+            // append where constraints if any
+            foreach (var arg in genericArgs)
+            {
+                var constraints = GetConstraints(arg);
+                if (constraints.Count > 0)
+                {
+                    result += $" where {arg.Name} : {string.Join(", ", constraints)}";
+                }
+            }
 
             result += "\r\n";
             result += "    {\r\n";

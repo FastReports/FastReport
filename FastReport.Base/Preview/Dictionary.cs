@@ -171,6 +171,9 @@ namespace FastReport.Preview
 
             public Base CloneObject(string alias)
             {
+                if (originalComponent == null)
+                    return null;
+
                 Base result = null;
                 Type type = originalComponent.GetType();
 
