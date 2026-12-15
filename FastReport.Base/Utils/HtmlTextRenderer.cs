@@ -672,6 +672,8 @@ namespace FastReport.Utils
             // If "font-style" contains "italic" or "oblique", apply the Italic style to the text.
             if (dict.TryGetValue("font-style", out tStr))
             {
+                if (tStr.Contains("normal"))
+                    style.FontStyle &= ~FontStyle.Italic;
                 if (tStr.Contains("italic") || tStr.Contains("oblique"))
                     style.FontStyle |= FontStyle.Italic;
             }
@@ -679,6 +681,8 @@ namespace FastReport.Utils
             // If "font-weight" contains "bold", apply the Bold style to the text.
             if (dict.TryGetValue("font-weight", out tStr))
             {
+                if (tStr.Contains("normal"))
+                    style.FontStyle &= ~FontStyle.Bold;
                 if (tStr.Contains("bold"))
                     style.FontStyle |= FontStyle.Bold;
             }
@@ -687,6 +691,8 @@ namespace FastReport.Utils
             // Otherwise, check and apply each style individually.
             if (dict.TryGetValue("text-decoration", out tStr))
             {
+                if (tStr.Contains("none"))
+                    style.FontStyle &= ~(FontStyle.Underline | FontStyle.Strikeout);
                 if (tStr.Contains("underline") && tStr.Contains("line-through"))
                     style.FontStyle |= FontStyle.Underline | FontStyle.Strikeout;
                 else
@@ -2367,6 +2373,10 @@ namespace FastReport.Utils
                     Width = img_width * Renderer.Scale;
                     Height *= img_width / image.Width;
                 }
+
+                Width /= DrawUtils.ScreenDpiFX;
+                Height /= DrawUtils.ScreenDpiFX;
+                
                 baseLine = Height;
                 using (Font ff = style.GetFont())
                 {

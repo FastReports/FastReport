@@ -765,7 +765,7 @@ namespace FastReport.Utils
                 }
             }
 
-            internal StyleDescriptor WrapHtmlLines(StyleDescriptor style)
+            internal StyleDescriptor WrapHtmlLines(StyleDescriptor style, bool preserveWhitespace = false)
             {
                 Line line = new Line("", this, this.originalCharIndex);
                 lines.Add(line);
@@ -812,6 +812,8 @@ namespace FastReport.Utils
 #else
                 currentWord.Length = 0;
 #endif
+                                if (preserveWhitespace)
+                                    continue;
                                 lastChar = ' ';
                             }
                             else
@@ -1142,7 +1144,8 @@ namespace FastReport.Utils
                         bool isLastWord = i == text.Length - 1;
                         if (isLastWord)
                         {
-                            currentWord.Append(lastChar);
+                            if (lastChar != '\t' || !preserveWhitespace)
+                                currentWord.Append(lastChar);
                             skipSpace = false;
                         }
 
