@@ -363,7 +363,15 @@ namespace FastReport.Export
                     Result.Append("&nbsp;");
                 }
                 else if (text[i] == '<' && textRenderType == TextRenderType.HtmlTags && crlf == CRLF.odt)
-                    i += text.IndexOf('>', i) - i;
+                {
+                    int tagEnd = text.IndexOf('>', i);
+                    if (tagEnd >= 0)
+                        i = tagEnd;
+                    else
+                        Result.Append("&lt;");
+                }
+                else if (text[i] == '&' && textRenderType != TextRenderType.Default && crlf == CRLF.odt && Converter.FromHtmlEntities(text, ref i, out string symbol))
+                    Result.Append(HtmlString(symbol, TextRenderType.Default, CRLF.odt, false));
                 else if ((i < text.Length - 1 && text[i] == '\r' && text[i + 1] == '\n') || (crlf == CRLF.html && text[i] == '\n'))
                 {
                     if (crlf == CRLF.xml)
@@ -417,13 +425,13 @@ namespace FastReport.Export
                         Result.Append("&rsaquo;");
                     else if (text[i] == 'ˆ' && !excel2007 && crlf != CRLF.odt)
                         Result.Append("&circ;");
-                    else if (text[i] == '&' && textRenderType == TextRenderType.Default)
+                    else if (text[i] == '&' && (textRenderType == TextRenderType.Default || crlf == CRLF.odt))
                         Result.Append("&amp;");
-                    else if (text[i] == '"' && textRenderType == TextRenderType.Default)
+                    else if (text[i] == '"' && (textRenderType == TextRenderType.Default || crlf == CRLF.odt))
                         Result.Append("&quot;");
-                    else if (text[i] == '<' && textRenderType == TextRenderType.Default)
+                    else if (text[i] == '<' && (textRenderType == TextRenderType.Default || crlf == CRLF.odt))
                         Result.Append("&lt;");
-                    else if (text[i] == '>' && textRenderType == TextRenderType.Default)
+                    else if (text[i] == '>' && (textRenderType == TextRenderType.Default || crlf == CRLF.odt))
                         Result.Append("&gt;");
                     else if (text[i] == '\t' && excel2007)
                         Result.Append("&#9;");
