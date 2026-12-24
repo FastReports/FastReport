@@ -699,9 +699,18 @@ namespace FastReport
 
             // calc height of each object
             float[] heights = new float[sortedObjects.Count];
+            Dictionary<ReportComponentBase, int> objectIndices = null;
             for (int i = 0; i < sortedObjects.Count; i++)
             {
                 ReportComponentBase obj = sortedObjects[i];
+                if (obj.ShiftSource != null && objectIndices == null)
+                {
+                    objectIndices = new Dictionary<ReportComponentBase, int>(sortedObjects.Count);
+                    for (int j = 0; j < sortedObjects.Count; j++)
+                        objectIndices.Add(sortedObjects[j], j);
+                }
+                if (obj.ShiftSource != null && !objectIndices.ContainsKey(obj.ShiftSource))
+                    obj.ShiftSource = null;
                 float height = obj.Height;
                 if (obj.Visible && (obj.CanGrow || obj.CanShrink))
                 {
@@ -721,10 +730,11 @@ namespace FastReport
                 if (shift == 0)
                     continue;
 
+                float sourceShift = parent.ShiftSource == null ? 0 : shifts[objectIndices[parent.ShiftSource]];
                 for (int j = i + 1; j < sortedObjects.Count; j++)
                 {
                     ReportComponentBase child = sortedObjects[j];
-                    if (child.ShiftMode == ShiftMode.Never)
+                    if (child.ShiftMode == ShiftMode.Never || child == parent.ShiftSource || (child.ShiftSource != null && child.ShiftSource != parent.ShiftSource))
                         continue;
 
                     if (child.Top >= parent.Bottom - 1e-4)
@@ -734,6 +744,8 @@ namespace FastReport
                             continue;
 
                         float parentShift = shifts[i];
+                        if (parent.ShiftSource != child.ShiftSource)
+                            parentShift += sourceShift;
                         float childShift = shifts[j];
                         if (shift > 0)
                             childShift = Math.Max(shift + parentShift, childShift);
@@ -752,7 +764,10 @@ namespace FastReport
                 DockStyle saveDock = obj.Dock;
                 obj.Dock = DockStyle.None;
                 obj.Height = heights[i];
-                obj.Top += shifts[i];
+                float shift = shifts[i];
+                if (obj.ShiftSource != null)
+                    shift += shifts[objectIndices[obj.ShiftSource]];
+                obj.Top += shift;
                 if (obj.Visible && obj.Bottom > maxHeight)
                     maxHeight = obj.Bottom;
                 obj.Dock = saveDock;

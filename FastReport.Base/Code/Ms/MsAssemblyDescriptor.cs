@@ -21,6 +21,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Collections.Concurrent;
 using FastReport.Utils;
+using FastReport.Data;
 #if SKIA
 using HMACSHA1 = FastReport.Utils.DetravHMACSHA1;
 #endif
@@ -35,6 +36,13 @@ namespace FastReport.Code.Ms
         private readonly string _currentFolder;
 
         public Assembly Assembly { get; private set; }
+
+        private class InvalidExpressionInfo
+        {
+            public string ObjectName { get; set; }
+            public string Expression { get; set; }
+            public string InvalidPart { get; set; }
+        }
 
         protected override ExpressionDescriptor CreateExpressionDescriptor(string methodName)
         {
@@ -312,6 +320,7 @@ namespace FastReport.Code.Ms
 
         private CompilerException HandleCompileErrors(CompilerResults cr)
         {
+            var expressionQueues = new Dictionary<string, Queue<InvalidExpressionInfo>>();
             Regex regex;
 
             if (Config.WebMode && Config.EnableScriptSecurity)
@@ -366,7 +375,9 @@ namespace FastReport.Code.Ms
 
             var errors = new List<CompilerException.Info>();
             var errorMsg = "";
-            
+            var queuedErrors = new HashSet<string>();
+            HashSet<string> missingNames = null;
+
             foreach (CompilerError ce in cr.Errors)
             {
                 int line = GetScriptLine(ce.Line);
@@ -400,8 +411,113 @@ namespace FastReport.Code.Ms
                     else
                     {
                         var msg = $"({errObjName}): {Res.Get("Messages,Error")} {ce.ErrorNumber}: {ce.ErrorText}";
-                        errors.Add(new CompilerException.Info(0, 0, errObjName, msg));
-                        errorMsg += msg + "\r\n";
+                        Queue<InvalidExpressionInfo> queue = null;
+                        if (ce.ErrorNumber == "CS0103")
+                        {
+                            TextObjectBase text = Report.FindObject(errObjName) as TextObjectBase;
+                            if (text != null)
+                            {
+                                Match errorMatch = Regex.Match(ce.ErrorText, "['\"]([^'\"]+)['\"]");
+
+                                if (errorMatch.Success)
+                                {
+                                    string missingName = errorMatch.Groups[1].Value;
+
+                                    if (missingNames == null)
+                                    {
+                                        missingNames = new HashSet<string>();
+                                        foreach (CompilerError error in cr.Errors)
+                                        {
+                                            if (error.ErrorNumber != "CS0103" || GetScriptLine(error.Line) != -1)
+                                                continue;
+
+                                            Match match = Regex.Match(error.ErrorText, "['\"]([^'\"]+)['\"]");
+                                            if (match.Success)
+                                                missingNames.Add(match.Groups[1].Value);
+                                        }
+
+                                        var queuedSources = new HashSet<string>();
+                                        foreach (Base obj in Report.AllObjects)
+                                        {
+                                            if (!(obj is TextObjectBase sourceText) || !sourceText.AllowExpressions || string.IsNullOrEmpty(sourceText.Brackets))
+                                                continue;
+
+                                            queuedSources.Clear();
+                                            string pattern = "\\" + sourceText.Brackets[0] + "(.*?)" + "\\" + sourceText.Brackets[2];
+                                            MatchCollection matches = Regex.Matches(sourceText.Text, pattern);
+
+                                            foreach (Match match in matches)
+                                            {
+                                                string expression = match.Groups[1].Value;
+                                                string[] parts = expression.Split('.');
+                                                if (parts.Length < 2 || !Expressions.ContainsKey(expression))
+                                                    continue;
+
+                                                string expressionKey = parts[0];
+                                                if (!missingNames.Contains(expressionKey) || DataHelper.IsValidColumn(Report.Dictionary, expression))
+                                                    continue;
+
+                                                string currentPath = parts[0];
+                                                DataSourceBase data = DataHelper.GetDataSource(Report.Dictionary, currentPath);
+                                                string invalidPart = data == null ? currentPath : null;
+
+                                                if (data != null)
+                                                {
+                                                    for (int i = 1; i < parts.Length; i++)
+                                                    {
+                                                        currentPath += "." + parts[i];
+                                                        Column column = DataHelper.GetColumn(Report.Dictionary, currentPath);
+                                                        if (column == null)
+                                                        {
+                                                            invalidPart = parts[i];
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+
+                                                if (!string.IsNullOrEmpty(invalidPart))
+                                                {
+                                                    if (!expressionQueues.TryGetValue(expressionKey, out Queue<InvalidExpressionInfo> expressionQueue))
+                                                    {
+                                                        expressionQueue = new Queue<InvalidExpressionInfo>();
+                                                        expressionQueues[expressionKey] = expressionQueue;
+                                                    }
+
+                                                    expressionQueue.Enqueue(new InvalidExpressionInfo
+                                                    {
+                                                        ObjectName = sourceText.Name,
+                                                        Expression = expression,
+                                                        InvalidPart = invalidPart
+                                                    });
+                                                    if (queuedSources.Add(expressionKey))
+                                                        queuedErrors.Add($"{sourceText.Name}:{expressionKey}");
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (queuedErrors.Contains($"{errObjName}:{missingName}"))
+                                        expressionQueues.TryGetValue(missingName, out queue);
+                                }
+                            }
+                        }
+
+                        if (queue != null && queue.Count == 0)
+                            continue;
+
+                        do
+                        {
+                            if (queue != null)
+                            {
+                                InvalidExpressionInfo item = queue.Dequeue();
+                                errObjName = item.ObjectName;
+                                msg = $"({errObjName}): " + $"{Res.Get("Messages,Error")} " + $"{ce.ErrorNumber}: " + string.Format(Res.Get("Messages,ErrorCS0103"), item.InvalidPart, item.Expression);
+                            }
+
+                            errors.Add(new CompilerException.Info(0, 0, errObjName, msg));
+                            errorMsg += msg + "\r\n";
+                        }
+                        while (queue != null && queue.Count > 0);
                     }
                 }
                 else
@@ -412,8 +528,8 @@ namespace FastReport.Code.Ms
                 }
             }
 
-            if (errors.Count > 0) 
-            { 
+            if (errors.Count > 0)
+            {
                 return new CompilerException(errorMsg, errors.ToArray());
             }
 

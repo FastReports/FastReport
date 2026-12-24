@@ -75,6 +75,7 @@
     <RemoveFromRecentFiles Text="Remove the file from recent files list?"/>
     <ImageLoadException Text="The image is corrupted or a plugin that supports this format is not installed"/>
     <FRXPageError Text="Error on the FRX page. The changes have been canceled."/>
+    <ErrorCS0103 Text="The name '{0}' in expression '{1}' does not exist in the current context."/>
     <Validator>
       <DuplicateName Text="Name already is used."/>
       <IntersectedObjects Text="Object is intersected with other object."/>
