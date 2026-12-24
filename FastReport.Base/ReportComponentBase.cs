@@ -109,6 +109,7 @@ namespace FastReport
         private bool canShrink;
         private bool growToBottom;
         private ShiftMode shiftMode;
+        internal ReportComponentBase ShiftSource;
         private string style;
         private string evenStyle;
         private string hoverStyle;
